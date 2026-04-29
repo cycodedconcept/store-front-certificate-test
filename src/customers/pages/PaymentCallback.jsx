@@ -61,7 +61,7 @@ const PaymentCallback = () => {
     } catch (error) {
       // Ignore storage errors
     }
-    navigate(isBookingPayment ? "/customer?showBooking=1" : "/customer");
+    navigate(isBookingPayment ? "/?showBooking=1" : "/");
   }, [isBookingPayment, navigate]);
 
   return (

@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk, nanoid } from '@reduxjs/toolkit';
 import { API_URL } from '../config/constant';
 import axios from 'axios';
+import { persistStorefrontContext } from '../utils/storefrontContext';
 
 const buildInitialBookingPayload = () => ({
   amount: null,
@@ -46,7 +47,12 @@ const initialState = {
   content: {},
   myServices: {},
   myProducts: {},
+  collections: {},
+  storeCategories: [],
+  categoriesLoading: false,
+  categoriesError: null,
   productDetails: {},
+  previewDetails: {},
   storeThemes: [],
   storeThemesLoading: false,
   storeThemesError: null,
@@ -57,6 +63,10 @@ const initialState = {
   bookingSuccess: false,
   bookingResponse: null,
   bookingPayload: buildInitialBookingPayload(),
+
+  shippingRates: [],
+  shippingRatesLoading: false,
+  shippingRatesError: null,
 
   /** ✅ Checkout states */
   checkoutLoading: false,
@@ -70,8 +80,14 @@ export const getOnlineEcommerceStore = createAsyncThunk(
   'customer/getOnlineEcommerceStore',
   async ({ token, tenant_id, store }, { rejectWithValue }) => {
     try {
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       const response = await axios.get(`${API_URL}/public-store/${store}?tenant_id=${tenant_id}`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers
+      });
+      persistStorefrontContext({
+        storeData: response?.data?.data?.store,
+        storeSlug: store,
+        tenantId: tenant_id,
       });
       return response.data;
     } catch (error) {
@@ -89,6 +105,27 @@ export const getOnlineStoreThemes = createAsyncThunk(
 
       const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       const response = await axios.get(`${API_URL}/stores/online/${id}`, { headers });
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) return rejectWithValue(error.response.data);
+      return rejectWithValue(error.message || "Something went wrong");
+    }
+  }
+);
+
+export const getStorePreview = createAsyncThunk(
+  'customer/getStorePreview',
+  async ({ token }, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/stores/online/preview`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      const username = response?.data?.data?.store?.username;
+      if (username) {
+        localStorage.setItem("storeView", username);
+      }
+
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) return rejectWithValue(error.response.data);
@@ -131,6 +168,53 @@ export const getProductOnline = createAsyncThunk(
   }
 );
 
+export const getCollections = createAsyncThunk(
+  'customer/getCollections',
+  async (
+    {
+      tenant_id = '21',
+      type,
+      token,
+      store = 'stride'
+    } = {},
+    { rejectWithValue }
+  ) => {
+    try {
+      if (!type) return rejectWithValue("Collection type is required");
+
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+      const response = await axios.get(
+        `${API_URL}/public-store/${store}/collections?tenant_id=${tenant_id}&type=${type}`,
+        { headers }
+      );
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) return rejectWithValue(error.response.data);
+      return rejectWithValue(error.message || "Something went wrong");
+    }
+  }
+);
+
+export const getStoreCategories = createAsyncThunk(
+  'customer/getStoreCategories',
+  async ({ tenant_id, token, store }, { rejectWithValue }) => {
+    try {
+      if (!tenant_id) return rejectWithValue("Tenant id is required");
+      if (!store) return rejectWithValue("Store slug is required");
+
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+      const response = await axios.get(
+        `${API_URL}/public-store/${store}/categories?tenant_id=${tenant_id}`,
+        { headers }
+      );
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) return rejectWithValue(error.response.data);
+      return rejectWithValue(error.message || "Something went wrong");
+    }
+  }
+);
+
 export const getProductDetails = createAsyncThunk(
   'customer/getProductDetails',
   async ({ tenant_id, token, store, productId }, { rejectWithValue }) => {
@@ -144,6 +228,26 @@ export const getProductDetails = createAsyncThunk(
         { headers }
       );
       console.log("Product details response:", response.data); // Debug log
+      return response.data;
+    } catch (error) {
+      if (error.response && error.response.data) return rejectWithValue(error.response.data);
+      return rejectWithValue(error.message || "Something went wrong");
+    }
+  }
+);
+
+export const getShippingRates = createAsyncThunk(
+  'customer/getShippingRates',
+  async ({ tenant_id, token, store }, { rejectWithValue }) => {
+    try {
+      if (!tenant_id) return rejectWithValue("Tenant id is required");
+      if (!store) return rejectWithValue("Store slug is required");
+
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+      const response = await axios.get(
+        `${API_URL}/public-store/${store}/shipping-rates?tenant_id=${tenant_id}`,
+        { headers }
+      );
       return response.data;
     } catch (error) {
       if (error.response && error.response.data) return rejectWithValue(error.response.data);
@@ -364,6 +468,22 @@ const customerSlice = createSlice({
         state.storeThemesError = action.payload;
       })
 
+      // store preview
+      .addCase(getStorePreview.pending, (state) => {
+        state.loading = true;
+        state.success = false;
+        state.error = null;
+      })
+      .addCase(getStorePreview.fulfilled, (state, action) => {
+        state.loading = false;
+        state.previewDetails = action.payload;
+      })
+      .addCase(getStorePreview.rejected, (state, action) => {
+        state.loading = false;
+        state.success = false;
+        state.error = action.payload;
+      })
+
       // booking
       .addCase(bookService.pending, (state) => {
         state.bookingLoading = true;
@@ -415,6 +535,38 @@ const customerSlice = createSlice({
         state.error = action.payload;
       })
 
+      // product collections
+      .addCase(getCollections.pending, (state) => {
+        state.loading = true;
+        state.success = false;
+        state.error = null;
+      })
+      .addCase(getCollections.fulfilled, (state, action) => {
+        state.loading = false;
+        state.collections = action.payload;
+        state.success = true;
+      })
+      .addCase(getCollections.rejected, (state, action) => {
+        state.loading = false;
+        state.success = false;
+        state.error = action.payload;
+      })
+
+      // store categories
+      .addCase(getStoreCategories.pending, (state) => {
+        state.categoriesLoading = true;
+        state.categoriesError = null;
+      })
+      .addCase(getStoreCategories.fulfilled, (state, action) => {
+        state.categoriesLoading = false;
+        state.storeCategories = Array.isArray(action.payload?.data) ? action.payload.data : [];
+      })
+      .addCase(getStoreCategories.rejected, (state, action) => {
+        state.categoriesLoading = false;
+        state.categoriesError = action.payload;
+        state.storeCategories = [];
+      })
+
       // product details
       .addCase(getProductDetails.pending, (state) => {
         state.loading = true;
@@ -430,6 +582,21 @@ const customerSlice = createSlice({
         state.loading = false;
         state.success = false;
         state.error = action.payload;
+      })
+
+      // shipping rates
+      .addCase(getShippingRates.pending, (state) => {
+        state.shippingRatesLoading = true;
+        state.shippingRatesError = null;
+      })
+      .addCase(getShippingRates.fulfilled, (state, action) => {
+        state.shippingRatesLoading = false;
+        state.shippingRates = Array.isArray(action.payload?.data) ? action.payload.data : [];
+      })
+      .addCase(getShippingRates.rejected, (state, action) => {
+        state.shippingRatesLoading = false;
+        state.shippingRatesError = action.payload;
+        state.shippingRates = [];
       })
       .addCase(proceedToPayment.pending, (state) => {
         state.loading = true;

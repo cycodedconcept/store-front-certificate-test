@@ -15,7 +15,7 @@ Setting up a store for the first time can be confusing. This repository helps ne
 ## Who this is for
 - New Mycroshop users
 - Small business owners
-- Vendors moving from WhatsApp or Instagram selling
+- Sellers moving from WhatsApp or Instagram selling
 - Anyone who wants a faster ecommerce setup process
 
 ## Features

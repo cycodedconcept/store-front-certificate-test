@@ -210,7 +210,7 @@ const OrderDetails = () => {
       return;
     }
 
-    const callbackUrl = `${window.location.origin}/customer/payment-callback`;
+    const callbackUrl = `${window.location.origin}/payment-callback`;
     const result = await dispatch(
       proceedToPayment({
         tenant_id: resolvedTenantId,
@@ -268,7 +268,7 @@ const OrderDetails = () => {
             <Button
               className={styles.customerOrderPrimaryButton}
               type="button"
-              onClick={() => navigate("/customer/checkout")}
+              onClick={() => navigate("/cart")}
               unstyled
             >
               Go to Checkout
@@ -422,7 +422,7 @@ const OrderDetails = () => {
           <Button
             className={styles.customerOrderSecondaryButton}
             type="button"
-            onClick={() => navigate("/customer")}
+            onClick={() => navigate("/")}
             unstyled
           >
             Continue Shopping
